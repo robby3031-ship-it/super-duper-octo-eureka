@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <h1>🎮 PONG 🎮</h1>
+        
+        <div class="scoreboard">
+            <div class="player-score">
+                <h2>Player</h2>
+                <div id="playerScore">0</div>
+            </div>
+            <div class="divider">|</div>
+            <div class="computer-score">
+                <h2>Computer</h2>
+                <div id="computerScore">0</div>
+            </div>
+        </div>
+
+        <div id="gameContainer">
+            <canvas id="gameCanvas" width="800" height="400"></canvas>
+        </div>
+
+        <div class="game-status" id="gameStatus">Ready to Play</div>
+
+        <div class="instructions">
+            <p><strong>Controls:</strong></p>
+            <p>🖱️ Move Mouse Up/Down to control left paddle</p>
+            <p>⬆️ ⬇️ Arrow Keys also work</p>
+            <p><strong>First to 5 wins!</strong></p>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
