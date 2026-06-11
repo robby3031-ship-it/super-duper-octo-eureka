@@ -1,0 +1,133 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    font-family: 'Arial', sans-serif;
+}
+
+.container {
+    text-align: center;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 30px;
+    border-radius: 15px;
+    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+    backdrop-filter: blur(4px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+h1 {
+    color: #00ff88;
+    font-size: 48px;
+    margin-bottom: 20px;
+    text-shadow: 0 0 10px #00ff88;
+    letter-spacing: 3px;
+}
+
+.scoreboard {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    margin-bottom: 20px;
+    background: rgba(0, 255, 136, 0.1);
+    padding: 20px;
+    border-radius: 10px;
+    border: 2px solid #00ff88;
+}
+
+.player-score,
+.computer-score {
+    flex: 1;
+}
+
+.player-score h2,
+.computer-score h2 {
+    color: #00ff88;
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+
+#playerScore,
+#computerScore {
+    color: #00ff88;
+    font-size: 48px;
+    font-weight: bold;
+    text-shadow: 0 0 10px #00ff88;
+}
+
+.divider {
+    color: #00ff88;
+    font-size: 32px;
+    margin: 0 20px;
+    opacity: 0.5;
+}
+
+#gameContainer {
+    margin: 20px 0;
+    background: #000;
+    border: 3px solid #00ff88;
+    border-radius: 5px;
+    box-shadow: 0 0 20px rgba(0, 255, 136, 0.5);
+    display: inline-block;
+}
+
+#gameCanvas {
+    display: block;
+    background: #000;
+}
+
+.instructions {
+    color: #00ff88;
+    margin-top: 20px;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+.instructions strong {
+    color: #fff;
+    font-size: 16px;
+}
+
+.instructions p {
+    margin: 8px 0;
+}
+
+.game-status {
+    color: #00ff88;
+    font-size: 18px;
+    margin-top: 15px;
+    font-weight: bold;
+    animation: blink 1s infinite;
+}
+
+@keyframes blink {
+    0%, 49% {
+        opacity: 1;
+    }
+    50%, 100% {
+        opacity: 0.5;
+    }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    h1 {
+        font-size: 36px;
+    }
+
+    .container {
+        padding: 20px;
+    }
+
+    #gameCanvas {
+        width: 100%;
+        max-width: 90vw;
+    }
+}
