@@ -1,9 +1,9 @@
 // ============================================
-// GRAVITY PONG - A unique twist on classic Pong
-// Features: Gravity, Power-ups, Speed escalation
+// QUANTUM PONG - Neural Network Bouncing Game
+// Unique mechanics: Ball splits, phase shifting, 
+// neural combo system, and reality warping
 // ============================================
 
-// Canvas and Context
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
@@ -11,39 +11,39 @@ if (!canvas || !ctx) throw new Error('Canvas not found');
 
 // ============ CONFIGURATION ============
 const CONFIG = {
-    // Colors
     COLORS: {
-        primary: '#00ff88',
-        secondary: '#ff006e',
-        powerUp: '#ffbe0b',
-        danger: '#ff6b6b',
-        glow: 'rgba(0, 255, 136, 0.3)'
+        primary: '#00d9ff',
+        secondary: '#ff00ff',
+        tertiary: '#00ff88',
+        accent: '#ffaa00',
+        danger: '#ff1744',
+        quantum: '#00ff00'
     },
     
-    // Gameplay
-    GRAVITY: 0.15,
-    MAX_BALL_SPEED: 12,
-    WIN_SCORE: 7,
+    WIN_SCORE: 5,
     
     // Paddle
-    PADDLE_WIDTH: 12,
-    PADDLE_HEIGHT: 100,
-    PADDLE_SPEED: 5,
-    PADDLE_FRICTION: 0.92,
+    PADDLE_WIDTH: 10,
+    PADDLE_HEIGHT: 90,
+    PADDLE_SPEED: 6,
     
-    // Ball
-    BALL_SIZE: 7,
-    INITIAL_BALL_SPEED: 4,
-    AI_DEAD_ZONE: 40,
-    AI_BASE_SPEED: 3.5,
+    // Ball physics
+    BALL_SIZE: 6,
+    INITIAL_BALL_SPEED: 3,
+    MAX_BALL_SPEED: 10,
     
-    // Power-ups
-    POWERUP_SIZE: 12,
-    POWERUP_SPAWN_CHANCE: 0.015, // Per frame
-    POWERUP_DURATION: 300, // frames
+    // Quantum mechanics
+    PHASE_SHIFT_CHANCE: 0.08,
+    SPLIT_CHANCE: 0.05,
+    MAX_BALLS: 6,
     
-    // Screen shake
-    SCREEN_SHAKE_INTENSITY: 2
+    // Portal mechanics
+    PORTAL_SPAWN_CHANCE: 0.02,
+    PORTAL_SIZE: 20,
+    
+    // Combo system
+    COMBO_TIMEOUT: 120,
+    MAX_COMBO: 10
 };
 
 // ============ GAME STATE ============
@@ -52,96 +52,63 @@ let gameState = {
     computerScore: 0,
     gameRunning: true,
     gameStarted: false,
-    screenShakeTimer: 0,
-    multiplier: 1,
-    rallyLength: 0,
+    playerCombo: 0,
+    computerCombo: 0,
+    playerComboTimer: 0,
+    computerComboTimer: 0,
+    timeWarping: false,
+    timeWarpCounter: 0
 };
 
 // ============ GAME OBJECTS ============
 const player = {
-    x: 20,
+    x: 15,
     y: canvas.height / 2 - CONFIG.PADDLE_HEIGHT / 2,
     width: CONFIG.PADDLE_WIDTH,
     height: CONFIG.PADDLE_HEIGHT,
     dy: 0,
     targetY: canvas.height / 2,
     speed: CONFIG.PADDLE_SPEED,
-    friction: CONFIG.PADDLE_FRICTION,
-    activePowerUp: null,
-    powerUpTimer: 0
+    combo: 0,
+    neural: { activation: 0, sync: 0 },
+    lastHitTime: 0
 };
 
 const computer = {
-    x: canvas.width - 30,
+    x: canvas.width - 25,
     y: canvas.height / 2 - CONFIG.PADDLE_HEIGHT / 2,
     width: CONFIG.PADDLE_WIDTH,
     height: CONFIG.PADDLE_HEIGHT,
     dy: 0,
-    speed: CONFIG.AI_BASE_SPEED,
-    activePowerUp: null,
-    powerUpTimer: 0,
-    predictedBallY: canvas.height / 2
+    speed: 4.5,
+    combo: 0,
+    neural: { activation: 0, sync: 0 },
+    lastHitTime: 0
 };
 
-const ball = {
-    x: canvas.width / 2,
-    y: canvas.height / 2,
-    dx: CONFIG.INITIAL_BALL_SPEED,
-    dy: 0,
-    size: CONFIG.BALL_SIZE,
-    speed: CONFIG.INITIAL_BALL_SPEED,
-    maxSpeed: CONFIG.MAX_BALL_SPEED,
-    gravity: CONFIG.GRAVITY,
-    trail: []
-};
+let balls = [];
+let portals = [];
+let particles = [];
+let neuralNodes = [];
 
-let powerUps = [];
-
-// ============ POWER-UP DEFINITIONS ============
-const POWER_UP_TYPES = {
-    SLOW_MO: {
-        name: 'Slow Mo',
-        color: '#4ecdc4',
-        effect: (paddle) => {
-            paddle.activePowerUp = 'SLOW_MO';
-        },
-        apply: () => {
-            // Slow down ball globally - handled in update
-        }
-    },
-    PADDLE_EXPAND: {
-        name: 'Paddle Expand',
-        color: '#ff006e',
-        effect: (paddle) => {
-            paddle.activePowerUp = 'PADDLE_EXPAND';
-            paddle.height = CONFIG.PADDLE_HEIGHT * 1.5;
-        },
-        undo: (paddle) => {
-            paddle.height = CONFIG.PADDLE_HEIGHT;
-        }
-    },
-    SPIN_BOOST: {
-        name: 'Spin Boost',
-        color: '#a8dadc',
-        effect: (paddle) => {
-            paddle.activePowerUp = 'SPIN_BOOST';
-        }
-    },
-    WALL_BOUNCE: {
-        name: 'Wall Bounce',
-        color: '#457b9d',
-        effect: (paddle) => {
-            paddle.activePowerUp = 'WALL_BOUNCE';
-        }
-    },
-    TRAIL_BLAST: {
-        name: 'Trail Blast',
-        color: '#f1faee',
-        effect: (paddle) => {
-            paddle.activePowerUp = 'TRAIL_BLAST';
-        }
-    }
-};
+// Initialize balls array
+function initializeBall() {
+    balls = [{
+        id: 0,
+        x: canvas.width / 2,
+        y: canvas.height / 2,
+        dx: CONFIG.INITIAL_BALL_SPEED,
+        dy: (Math.random() - 0.5) * 2,
+        size: CONFIG.BALL_SIZE,
+        speed: CONFIG.INITIAL_BALL_SPEED,
+        phase: 0,
+        phased: false,
+        rotation: 0,
+        trail: [],
+        bounceCount: 0,
+        lastPaddle: null
+    }];
+}
 
 // ============ INPUT HANDLING ============
 const keys = {};
@@ -174,295 +141,344 @@ function distance(x1, y1, x2, y2) {
     return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
 }
 
-function predictBallY(paddle) {
-    // Predict where ball will be when it reaches paddle x
-    let predictedX = ball.x;
-    let predictedY = ball.y;
-    let predictedDx = ball.dx;
-    let predictedDy = ball.dy;
-    
-    let iterations = 0;
-    const maxIterations = 100;
-    
-    while (iterations < maxIterations) {
-        if ((predictedDx > 0 && paddle.x > predictedX) || (predictedDx < 0 && paddle.x < predictedX)) {
-            break;
-        }
-        
-        predictedX += predictedDx;
-        predictedY += predictedDy;
-        predictedDy += ball.gravity;
-        
-        if (predictedY < 0 || predictedY > canvas.height) {
-            predictedDy = -predictedDy;
-            predictedY = clamp(predictedY, 0, canvas.height);
-        }
-        
-        iterations++;
+function createParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count;
+        particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * 4,
+            vy: Math.sin(angle) * 4,
+            life: 30,
+            color: color,
+            size: 3
+        });
     }
-    
-    return clamp(predictedY, 0, canvas.height);
 }
 
-function spawnPowerUp() {
-    const types = Object.keys(POWER_UP_TYPES);
-    const randomType = types[Math.floor(Math.random() * types.length)];
+function spawnPortal() {
+    const x = Math.random() * (canvas.width - 100) + 50;
+    const y = Math.random() * (canvas.height - 100) + 50;
     
-    powerUps.push({
-        x: ball.x,
-        y: ball.y,
-        type: randomType,
-        size: CONFIG.POWERUP_SIZE,
-        vx: (Math.random() - 0.5) * 2,
-        vy: (Math.random() - 0.5) * 2
+    portals.push({
+        x: x,
+        y: y,
+        size: CONFIG.PORTAL_SIZE,
+        rotation: 0,
+        life: 300,
+        linkedPortal: null
+    });
+    
+    // Create linked portal
+    if (portals.length >= 2) {
+        portals[portals.length - 1].linkedPortal = portals[portals.length - 2];
+        portals[portals.length - 2].linkedPortal = portals[portals.length - 1];
+    }
+}
+
+function createNeuralNode(x, y) {
+    neuralNodes.push({
+        x: x,
+        y: y,
+        radius: 8,
+        activation: 1,
+        life: 40
     });
 }
 
-function applyPowerUp(paddle, powerUp) {
-    if (POWER_UP_TYPES[powerUp.type]) {
-        POWER_UP_TYPES[powerUp.type].effect(paddle);
-        paddle.powerUpTimer = CONFIG.POWERUP_DURATION;
-    }
+// ============ BALL SPLITTING & PHASING ============
+function splitBall(ball) {
+    if (balls.length >= CONFIG.MAX_BALLS) return;
+    
+    const newBall = {
+        id: Math.max(...balls.map(b => b.id), -1) + 1,
+        x: ball.x + (Math.random() - 0.5) * 20,
+        y: ball.y + (Math.random() - 0.5) * 20,
+        dx: ball.dx * 0.7 + (Math.random() - 0.5) * 2,
+        dy: ball.dy * 0.7 + (Math.random() - 0.5) * 2,
+        size: ball.size * 0.85,
+        speed: ball.speed * 0.8,
+        phase: Math.random() * Math.PI * 2,
+        phased: false,
+        rotation: 0,
+        trail: [],
+        bounceCount: 0,
+        lastPaddle: null
+    };
+    
+    balls.push(newBall);
+    createParticles(ball.x, ball.y, CONFIG.COLORS.quantum, 6);
 }
 
-function screenShake() {
-    gameState.screenShakeTimer = 10;
+function phaseShift(ball) {
+    ball.phased = true;
+    ball.phase = Math.PI / 4;
+    createParticles(ball.x, ball.y, CONFIG.COLORS.secondary, 4);
 }
 
 // ============ GAME LOGIC ============
 function update() {
     if (!gameState.gameRunning || !gameState.gameStarted) return;
 
-    const slowMoMultiplier = player.activePowerUp === 'SLOW_MO' || computer.activePowerUp === 'SLOW_MO' ? 0.5 : 1;
+    // ---- COMBO TIMERS ----
+    if (gameState.playerComboTimer > 0) {
+        gameState.playerComboTimer--;
+    } else {
+        gameState.playerCombo = 0;
+    }
+    
+    if (gameState.computerComboTimer > 0) {
+        gameState.computerComboTimer--;
+    } else {
+        gameState.computerCombo = 0;
+    }
 
     // ---- PLAYER CONTROL ----
     player.targetY = mouseY;
+    if (keys['ArrowUp']) player.targetY = Math.max(0, player.targetY - 40);
+    if (keys['ArrowDown']) player.targetY = Math.min(canvas.height, player.targetY + 40);
     
-    if (keys['ArrowUp']) player.targetY = Math.max(0, player.targetY - 50);
-    if (keys['ArrowDown']) player.targetY = Math.min(canvas.height, player.targetY + 50);
+    player.dy = (player.targetY - (player.y + CONFIG.PADDLE_HEIGHT / 2)) * 0.12;
+    player.y += player.dy;
+    player.y = clamp(player.y, 0, canvas.height - CONFIG.PADDLE_HEIGHT);
     
-    // Smooth paddle movement with velocity
-    player.dy = (player.targetY - (player.y + player.height / 2)) * 0.1;
-    player.y += player.dy * slowMoMultiplier;
-    player.y = clamp(player.y, 0, canvas.height - player.height);
+    // Neural activation visualization
+    player.neural.activation = Math.max(0, player.neural.activation - 0.02);
+    player.neural.sync = Math.sin(Date.now() / 500) * 0.5 + 0.5;
 
     // ---- COMPUTER AI ----
-    computer.predictedBallY = predictBallY(computer);
-    const computerCenter = computer.y + computer.height / 2;
-    
-    if (Math.abs(computerCenter - computer.predictedBallY) > CONFIG.AI_DEAD_ZONE) {
-        if (computerCenter < computer.predictedBallY) {
-            computer.y += computer.speed * slowMoMultiplier;
-        } else {
-            computer.y -= computer.speed * slowMoMultiplier;
+    const targetBall = balls.length > 0 ? balls[0] : null;
+    if (targetBall) {
+        const predictedY = clamp(
+            targetBall.y + targetBall.dy * 5,
+            0,
+            canvas.height
+        );
+        
+        const computerCenter = computer.y + CONFIG.PADDLE_HEIGHT / 2;
+        const delta = predictedY - computerCenter;
+        
+        if (Math.abs(delta) > 30) {
+            computer.y += Math.sign(delta) * computer.speed;
         }
     }
-    computer.y = clamp(computer.y, 0, canvas.height - computer.height);
+    computer.y = clamp(computer.y, 0, canvas.height - CONFIG.PADDLE_HEIGHT);
+    computer.neural.activation = Math.max(0, computer.neural.activation - 0.02);
+    computer.neural.sync = Math.sin(Date.now() / 500 + Math.PI) * 0.5 + 0.5;
 
-    // ---- BALL PHYSICS ----
-    ball.dx *= slowMoMultiplier;
-    ball.dy *= slowMoMultiplier;
+    // ---- PORTAL UPDATES ----
+    portals = portals.filter(p => {
+        p.rotation += 0.05;
+        p.life--;
+        return p.life > 0;
+    });
     
-    ball.x += ball.dx;
-    ball.y += ball.dy;
-    ball.dy += ball.gravity * slowMoMultiplier;
+    if (Math.random() < CONFIG.PORTAL_SPAWN_CHANCE && portals.length < 3) {
+        spawnPortal();
+    }
 
-    // Add trail effect
-    if (Math.random() > 0.7) {
-        ball.trail.push({
-            x: ball.x,
-            y: ball.y,
-            size: ball.size,
-            life: 30
+    // ---- BALL UPDATES ----
+    balls.forEach((ball, ballIndex) => {
+        ball.rotation += 0.1;
+        
+        // Phase shifting animation
+        if (ball.phased) {
+            ball.phase *= 0.95;
+            if (ball.phase < 0.1) ball.phased = false;
+        }
+        
+        // Movement
+        ball.x += ball.dx;
+        ball.y += ball.dy;
+        ball.dy += 0.08; // Gravity
+        
+        // Trail effect
+        if (Math.random() > 0.6) {
+            ball.trail.push({
+                x: ball.x,
+                y: ball.y,
+                size: ball.size,
+                life: 20,
+                phase: ball.phase
+            });
+        }
+        ball.trail = ball.trail.filter(t => {
+            t.life--;
+            return t.life > 0;
         });
-    }
-    
-    // Update trail
-    ball.trail = ball.trail.filter(t => {
-        t.life--;
-        return t.life > 0;
+
+        // ---- WALL COLLISIONS ----
+        if (ball.y - ball.size < 0 || ball.y + ball.size > canvas.height) {
+            ball.dy = -ball.dy * 0.95;
+            ball.y = clamp(ball.y, ball.size, canvas.height - ball.size);
+            ball.bounceCount++;
+            
+            // Random split on wall bounce
+            if (Math.random() < CONFIG.SPLIT_CHANCE && balls.length < CONFIG.MAX_BALLS) {
+                splitBall(ball);
+            }
+        }
+
+        // ---- PORTAL INTERACTIONS ----
+        portals.forEach(portal => {
+            const dist = distance(ball.x, ball.y, portal.x, portal.y);
+            if (dist < portal.size + ball.size && portal.linkedPortal) {
+                ball.x = portal.linkedPortal.x;
+                ball.y = portal.linkedPortal.y;
+                ball.dx *= 0.9;
+                ball.dy *= 0.9;
+                createParticles(ball.x, ball.y, CONFIG.COLORS.accent, 10);
+            }
+        });
+
+        // ---- PADDLE COLLISIONS ----
+        const checkPaddleCollision = (paddle, isPlayer) => {
+            const paddleLeft = paddle.x;
+            const paddleRight = paddle.x + paddle.width;
+            const paddleTop = paddle.y;
+            const paddleBottom = paddle.y + CONFIG.PADDLE_HEIGHT;
+            
+            if (
+                ball.x > paddleLeft - ball.size &&
+                ball.x < paddleRight + ball.size &&
+                ball.y > paddleTop - ball.size &&
+                ball.y < paddleBottom + ball.size
+            ) {
+                ball.dx = isPlayer ? Math.abs(ball.dx) : -Math.abs(ball.dx);
+                ball.dx *= 1.02;
+                
+                const collidePoint = ball.y - (paddleTop + CONFIG.PADDLE_HEIGHT / 2);
+                const spinIntensity = (collidePoint / (CONFIG.PADDLE_HEIGHT / 2)) * 6;
+                ball.dy = spinIntensity + (Math.random() - 0.5) * 2;
+                
+                ball.x = isPlayer ? paddleRight + ball.size : paddleLeft - ball.size;
+                ball.lastPaddle = isPlayer ? 'player' : 'computer';
+                ball.bounceCount = 0;
+                
+                // Update combo
+                if (isPlayer) {
+                    gameState.playerCombo++;
+                    gameState.playerComboTimer = CONFIG.COMBO_TIMEOUT;
+                    player.neural.activation = 1;
+                    createNeuralNode(player.x, ball.y);
+                } else {
+                    gameState.computerCombo++;
+                    gameState.computerComboTimer = CONFIG.COMBO_TIMEOUT;
+                    computer.neural.activation = 1;
+                    createNeuralNode(computer.x, ball.y);
+                }
+                
+                // Random effects on hit
+                if (Math.random() < CONFIG.PHASE_SHIFT_CHANCE) {
+                    phaseShift(ball);
+                }
+                if (Math.random() < CONFIG.SPLIT_CHANCE) {
+                    splitBall(ball);
+                }
+                
+                createParticles(ball.x, ball.y, CONFIG.COLORS.primary, 8);
+                return true;
+            }
+            return false;
+        };
+        
+        checkPaddleCollision(player, true);
+        checkPaddleCollision(computer, false);
+
+        // ---- SCORING ----
+        if (ball.x < -ball.size) {
+            gameState.computerScore++;
+            gameState.computerCombo = 0;
+            resetBall();
+        }
+        if (ball.x > canvas.width + ball.size) {
+            gameState.playerScore++;
+            gameState.playerCombo = 0;
+            resetBall();
+        }
     });
 
-    // ---- WALL BOUNCE ----
-    if (ball.y - ball.size < 0 || ball.y + ball.size > canvas.height) {
-        ball.dy = -ball.dy * 0.98;
-        ball.y = clamp(ball.y, ball.size, canvas.height - ball.size);
-        
-        if (player.activePowerUp === 'WALL_BOUNCE' || computer.activePowerUp === 'WALL_BOUNCE') {
-            ball.dx *= 1.05;
-        }
-    }
-
-    // ---- PADDLE COLLISIONS ----
-    // Player paddle
-    if (
-        ball.x - ball.size < player.x + player.width &&
-        ball.x > player.x &&
-        ball.y > player.y &&
-        ball.y < player.y + player.height
-    ) {
-        ball.dx = Math.abs(ball.dx);
-        ball.x = player.x + player.width + ball.size;
-        
-        const collidePoint = ball.y - (player.y + player.height / 2);
-        const spinFactor = player.activePowerUp === 'SPIN_BOOST' ? 1.8 : 1.3;
-        ball.dy = (collidePoint / (player.height / 2)) * ball.maxSpeed * spinFactor;
-        ball.dy = clamp(ball.dy, -ball.maxSpeed, ball.maxSpeed);
-        
-        gameState.rallyLength++;
-        gameState.multiplier = 1 + gameState.rallyLength * 0.05;
-        screenShake();
-        
-        if (Math.random() < CONFIG.POWERUP_SPAWN_CHANCE * 10) {
-            spawnPowerUp();
-        }
-    }
-
-    // Computer paddle
-    if (
-        ball.x + ball.size > computer.x &&
-        ball.x < computer.x + computer.width &&
-        ball.y > computer.y &&
-        ball.y < computer.y + computer.height
-    ) {
-        ball.dx = -Math.abs(ball.dx);
-        ball.x = computer.x - ball.size;
-        
-        const collidePoint = ball.y - (computer.y + computer.height / 2);
-        const spinFactor = computer.activePowerUp === 'SPIN_BOOST' ? 1.8 : 1.3;
-        ball.dy = (collidePoint / (computer.height / 2)) * ball.maxSpeed * spinFactor;
-        ball.dy = clamp(ball.dy, -ball.maxSpeed, ball.maxSpeed);
-        
-        gameState.rallyLength++;
-        gameState.multiplier = 1 + gameState.rallyLength * 0.05;
-        screenShake();
-        
-        if (Math.random() < CONFIG.POWERUP_SPAWN_CHANCE * 10) {
-            spawnPowerUp();
-        }
-    }
-
-    // ---- BALL SPEED ESCALATION ----
-    const currentSpeed = Math.sqrt(ball.dx ** 2 + ball.dy ** 2);
-    if (currentSpeed < ball.speed * gameState.multiplier) {
-        const speedMultiplier = (ball.speed * gameState.multiplier) / Math.max(currentSpeed, 0.1);
-        ball.dx *= speedMultiplier;
-        ball.dy *= speedMultiplier;
-    }
-
-    // ---- SCORING ----
-    if (ball.x - ball.size < 0) {
-        gameState.computerScore++;
-        resetBall();
-        gameState.rallyLength = 0;
-        gameState.multiplier = 1;
-    }
-    if (ball.x + ball.size > canvas.width) {
-        gameState.playerScore++;
-        resetBall();
-        gameState.rallyLength = 0;
-        gameState.multiplier = 1;
-    }
-
-    // ---- POWER-UP DURATION ----
-    if (player.powerUpTimer > 0) {
-        player.powerUpTimer--;
-        if (player.powerUpTimer === 0 && POWER_UP_TYPES[player.activePowerUp]?.undo) {
-            POWER_UP_TYPES[player.activePowerUp].undo(player);
-            player.activePowerUp = null;
-        }
-    }
-    if (computer.powerUpTimer > 0) {
-        computer.powerUpTimer--;
-        if (computer.powerUpTimer === 0 && POWER_UP_TYPES[computer.activePowerUp]?.undo) {
-            POWER_UP_TYPES[computer.activePowerUp].undo(computer);
-            computer.activePowerUp = null;
-        }
-    }
-
-    // ---- POWER-UP COLLISION ----
-    powerUps = powerUps.filter(powerUp => {
-        // Player paddle collision
-        if (
-            distance(powerUp.x, powerUp.y, player.x + player.width / 2, player.y + player.height / 2) < powerUp.size + player.width
-        ) {
-            applyPowerUp(player, powerUp);
-            return false;
-        }
-        
-        // Computer paddle collision
-        if (
-            distance(powerUp.x, powerUp.y, computer.x + computer.width / 2, computer.y + computer.height / 2) < powerUp.size + computer.width
-        ) {
-            applyPowerUp(computer, powerUp);
-            return false;
-        }
-        
-        // Move power-ups
-        powerUp.x += powerUp.vx;
-        powerUp.y += powerUp.vy;
-        powerUp.vy += 0.1; // gravity
-        
-        // Remove if off-screen
-        return powerUp.x > -20 && powerUp.x < canvas.width + 20 && powerUp.y > -20 && powerUp.y < canvas.height + 20;
+    // Remove off-screen balls (except primary)
+    balls = balls.filter((ball, idx) => {
+        return idx === 0 || (ball.x > -50 && ball.x < canvas.width + 50);
     });
 
-    // ---- SPAWN POWER-UPS ----
-    if (Math.random() < CONFIG.POWERUP_SPAWN_CHANCE) {
-        spawnPowerUp();
-    }
+    // ---- PARTICLES ----
+    particles = particles.filter(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.1;
+        p.life--;
+        return p.life > 0;
+    });
 
-    // ---- CHECK WIN CONDITION ----
+    // ---- NEURAL NODES ----
+    neuralNodes = neuralNodes.filter(n => {
+        n.activation *= 0.95;
+        n.life--;
+        return n.life > 0;
+    });
+
+    // ---- WIN CONDITION ----
     if (gameState.playerScore >= CONFIG.WIN_SCORE || gameState.computerScore >= CONFIG.WIN_SCORE) {
         gameState.gameRunning = false;
     }
-
-    gameState.screenShakeTimer = Math.max(0, gameState.screenShakeTimer - 1);
 }
 
 function resetBall() {
-    ball.x = canvas.width / 2;
-    ball.y = canvas.height / 2;
-    ball.dx = (Math.random() > 0.5 ? 1 : -1) * CONFIG.INITIAL_BALL_SPEED;
-    ball.dy = (Math.random() - 0.5) * CONFIG.INITIAL_BALL_SPEED;
-    ball.trail = [];
+    if (balls.length > 1) {
+        balls = [balls[0]];
+    }
+    balls[0].x = canvas.width / 2;
+    balls[0].y = canvas.height / 2;
+    balls[0].dx = (Math.random() > 0.5 ? 1 : -1) * CONFIG.INITIAL_BALL_SPEED;
+    balls[0].dy = (Math.random() - 0.5) * 2;
+    balls[0].trail = [];
+    balls[0].bounceCount = 0;
 }
 
 function resetGame() {
     gameState.playerScore = 0;
     gameState.computerScore = 0;
+    gameState.playerCombo = 0;
+    gameState.computerCombo = 0;
     gameState.gameRunning = true;
     gameState.gameStarted = false;
-    gameState.rallyLength = 0;
-    gameState.multiplier = 1;
-    player.activePowerUp = null;
-    player.powerUpTimer = 0;
-    computer.activePowerUp = null;
-    computer.powerUpTimer = 0;
-    powerUps = [];
-    resetBall();
+    initializeBall();
+    portals = [];
+    particles = [];
+    neuralNodes = [];
     updateScore();
 }
 
 // ============ RENDERING ============
 function draw() {
-    const shakeX = gameState.screenShakeTimer > 0 ? (Math.random() - 0.5) * CONFIG.SCREEN_SHAKE_INTENSITY : 0;
-    const shakeY = gameState.screenShakeTimer > 0 ? (Math.random() - 0.5) * CONFIG.SCREEN_SHAKE_INTENSITY : 0;
-    
-    ctx.save();
-    ctx.translate(shakeX, shakeY);
-
-    // Clear canvas with gradient
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    gradient.addColorStop(0, '#0a0e27');
-    gradient.addColorStop(1, '#16213e');
+    // Dark cosmic background
+    const gradient = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 0, canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height));
+    gradient.addColorStop(0, '#0a0a1a');
+    gradient.addColorStop(1, '#000005');
     ctx.fillStyle = gradient;
-    ctx.fillRect(-shakeX, -shakeY, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Draw center line with pulsing effect
-    const pulseAlpha = 0.3 + Math.sin(Date.now() / 200) * 0.2;
-    ctx.strokeStyle = `rgba(0, 255, 136, ${pulseAlpha})`;
-    ctx.setLineDash([10, 10]);
+    // Draw grid background
+    ctx.strokeStyle = 'rgba(0, 217, 255, 0.1)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < canvas.width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+    }
+
+    // Draw center line
+    ctx.strokeStyle = `rgba(255, 0, 255, ${0.3 + Math.sin(Date.now() / 300) * 0.2})`;
+    ctx.setLineDash([15, 15]);
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(canvas.width / 2, 0);
@@ -470,101 +486,188 @@ function draw() {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Draw paddles with glow
-    const drawPaddle = (paddle, isPlayer) => {
-        const glowColor = paddle.activePowerUp ? POWER_UP_TYPES[paddle.activePowerUp].color : CONFIG.COLORS.primary;
+    // Draw portals
+    portals.forEach(portal => {
+        ctx.save();
+        ctx.translate(portal.x, portal.y);
+        ctx.rotate(portal.rotation);
         
-        ctx.shadowColor = glowColor;
-        ctx.shadowBlur = 15;
-        ctx.fillStyle = glowColor;
-        ctx.fillRect(paddle.x, paddle.y, paddle.width, paddle.height);
-        ctx.shadowBlur = 0;
+        ctx.strokeStyle = CONFIG.COLORS.accent;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, portal.size, 0, Math.PI * 2);
+        ctx.stroke();
         
-        // Power-up indicator
-        if (paddle.activePowerUp) {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-            const barWidth = (paddle.powerUpTimer / CONFIG.POWERUP_DURATION) * paddle.width;
-            ctx.fillRect(paddle.x, paddle.y - 5, barWidth, 3);
+        for (let i = 0; i < 3; i++) {
+            ctx.strokeStyle = `rgba(255, 170, 0, ${0.6 - i * 0.2})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, portal.size - i * 4, 0, Math.PI * 2);
+            ctx.stroke();
         }
+        
+        ctx.restore();
+    });
+
+    // Draw particles
+    particles.forEach(p => {
+        ctx.globalAlpha = p.life / 30;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Draw neural nodes
+    neuralNodes.forEach(node => {
+        ctx.globalAlpha = node.life / 40;
+        ctx.strokeStyle = CONFIG.COLORS.quantum;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius * node.activation, 0, Math.PI * 2);
+        ctx.stroke();
+        
+        ctx.fillStyle = `rgba(0, 255, 0, ${node.activation * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.radius * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    // Draw paddles with neural aura
+    const drawPaddle = (paddle, isPlayer) => {
+        const color = isPlayer ? CONFIG.COLORS.primary : CONFIG.COLORS.secondary;
+        
+        // Neural aura
+        ctx.globalAlpha = paddle.neural.activation * 0.6;
+        ctx.fillStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 30;
+        ctx.fillRect(paddle.x - 8, paddle.y, paddle.width + 16, CONFIG.PADDLE_HEIGHT);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+        
+        // Main paddle
+        ctx.fillStyle = color;
+        ctx.fillRect(paddle.x, paddle.y, paddle.width, CONFIG.PADDLE_HEIGHT);
+        
+        // Sync indicator
+        const syncWidth = paddle.width * paddle.neural.sync;
+        ctx.fillStyle = isPlayer ? CONFIG.COLORS.tertiary : CONFIG.COLORS.accent;
+        ctx.fillRect(paddle.x, paddle.y - 5, syncWidth, 3);
     };
     
     drawPaddle(player);
     drawPaddle(computer);
 
-    // Draw ball trail
-    ball.trail.forEach(t => {
-        ctx.globalAlpha = t.life / 30;
-        ctx.fillStyle = CONFIG.COLORS.primary;
-        ctx.beginPath();
-        ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
-        ctx.fill();
+    // Draw ball trails
+    balls.forEach(ball => {
+        ball.trail.forEach(t => {
+            ctx.globalAlpha = t.life / 20;
+            if (t.phase > 0.1) {
+                ctx.strokeStyle = CONFIG.COLORS.secondary;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.size + Math.cos(t.phase) * 3, 0, Math.PI * 2);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = CONFIG.COLORS.primary;
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
     });
     ctx.globalAlpha = 1;
 
-    // Draw ball
-    ctx.shadowColor = CONFIG.COLORS.primary;
-    ctx.shadowBlur = 20;
-    ctx.fillStyle = CONFIG.COLORS.primary;
-    ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.size, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Draw power-ups
-    powerUps.forEach(powerUp => {
-        const type = POWER_UP_TYPES[powerUp.type];
-        ctx.fillStyle = type.color;
-        ctx.shadowColor = type.color;
-        ctx.shadowBlur = 10;
+    // Draw balls with quantum effect
+    balls.forEach(ball => {
+        ctx.save();
+        ctx.translate(ball.x, ball.y);
+        ctx.rotate(ball.rotation);
+        
+        if (ball.phased) {
+            ctx.globalAlpha = 0.5 + Math.cos(ball.phase * 20) * 0.3;
+        }
+        
+        ctx.fillStyle = CONFIG.COLORS.tertiary;
+        ctx.shadowColor = CONFIG.COLORS.tertiary;
+        ctx.shadowBlur = 15;
         ctx.beginPath();
-        ctx.arc(powerUp.x, powerUp.y, powerUp.size, 0, Math.PI * 2);
+        ctx.arc(0, 0, ball.size, 0, Math.PI * 2);
         ctx.fill();
+        
+        ctx.strokeStyle = CONFIG.COLORS.primary;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ball.size + 3, 0, Math.PI * 2);
+        ctx.stroke();
+        
         ctx.shadowBlur = 0;
+        ctx.restore();
     });
+    ctx.globalAlpha = 1;
 
     // Draw UI
     drawUI();
-
-    ctx.restore();
 }
 
 function drawUI() {
-    const fontSize = 24;
-    ctx.font = `bold ${fontSize}px 'Arial', sans-serif`;
+    // Scores with combo indicators
+    ctx.font = 'bold 32px "Arial Mono", monospace';
     ctx.fillStyle = CONFIG.COLORS.primary;
-    ctx.textAlign = 'center';
-
-    // Scores
     ctx.textAlign = 'left';
-    ctx.fillText(`Player: ${gameState.playerScore}`, 30, 40);
+    ctx.fillText(`PLAYER: ${gameState.playerScore}`, 20, 40);
+    
+    if (gameState.playerCombo > 1) {
+        ctx.fillStyle = CONFIG.COLORS.accent;
+        ctx.font = 'bold 16px "Arial Mono", monospace';
+        ctx.fillText(`${gameState.playerCombo}x COMBO`, 20, 60);
+    }
+    
+    ctx.fillStyle = CONFIG.COLORS.secondary;
     ctx.textAlign = 'right';
-    ctx.fillText(`Computer: ${gameState.computerScore}`, canvas.width - 30, 40);
-
-    // Multiplier
+    ctx.font = 'bold 32px "Arial Mono", monospace';
+    ctx.fillText(`COMPUTER: ${gameState.computerScore}`, canvas.width - 20, 40);
+    
+    if (gameState.computerCombo > 1) {
+        ctx.fillStyle = CONFIG.COLORS.accent;
+        ctx.font = 'bold 16px "Arial Mono", monospace';
+        ctx.fillText(`${gameState.computerCombo}x COMBO`, canvas.width - 20, 60);
+    }
+    
+    // Ball count
+    ctx.fillStyle = CONFIG.COLORS.quantum;
+    ctx.font = '14px "Arial Mono", monospace';
     ctx.textAlign = 'center';
-    ctx.font = `bold 16px 'Arial', sans-serif`;
-    ctx.fillStyle = `rgba(255, 190, 11, ${0.5 + Math.sin(Date.now() / 200) * 0.5})`;
-    ctx.fillText(`Rally x${gameState.multiplier.toFixed(2)}`, canvas.width / 2, 70);
+    ctx.fillText(`🔵 ${balls.length} | 🌀 ${portals.length}`, canvas.width / 2, 40);
 
     // Game status
     if (!gameState.gameStarted) {
-        ctx.font = 'bold 32px "Arial", sans-serif';
+        ctx.font = 'bold 48px "Arial Mono", monospace';
         ctx.fillStyle = CONFIG.COLORS.primary;
         ctx.textAlign = 'center';
-        ctx.fillText('Press SPACE to Start', canvas.width / 2, canvas.height / 2);
-        ctx.font = '16px "Arial", sans-serif';
-        ctx.fillStyle = 'rgba(0, 255, 136, 0.6)';
-        ctx.fillText('Arrow Keys or Mouse to Control | R to Reset', canvas.width / 2, canvas.height / 2 + 50);
+        ctx.fillText('⚛ QUANTUM PONG', canvas.width / 2, canvas.height / 2 - 40);
+        
+        ctx.font = '18px "Arial Mono", monospace';
+        ctx.fillStyle = 'rgba(0, 217, 255, 0.8)';
+        ctx.fillText('Press SPACE to Enter', canvas.width / 2, canvas.height / 2 + 20);
+        
+        ctx.font = '14px "Arial Mono", monospace';
+        ctx.fillStyle = 'rgba(0, 217, 255, 0.5)';
+        ctx.fillText('Balls split • Portals warp • Build combos', canvas.width / 2, canvas.height / 2 + 50);
     }
 
     if (!gameState.gameRunning && gameState.gameStarted) {
-        ctx.font = 'bold 48px "Arial", sans-serif';
-        ctx.fillStyle = gameState.playerScore >= CONFIG.WIN_SCORE ? CONFIG.COLORS.primary : CONFIG.COLORS.danger;
+        ctx.font = 'bold 48px "Arial Mono", monospace';
+        ctx.fillStyle = gameState.playerScore >= CONFIG.WIN_SCORE ? CONFIG.COLORS.primary : CONFIG.COLORS.secondary;
         ctx.textAlign = 'center';
-        ctx.fillText(gameState.playerScore >= CONFIG.WIN_SCORE ? '🎉 YOU WIN! 🎉' : '💻 COMPUTER WINS!', canvas.width / 2, canvas.height / 2);
-        ctx.font = '18px "Arial", sans-serif';
-        ctx.fillStyle = 'rgba(0, 255, 136, 0.6)';
-        ctx.fillText('Press R to play again', canvas.width / 2, canvas.height / 2 + 60);
+        ctx.fillText(gameState.playerScore >= CONFIG.WIN_SCORE ? '🎯 VICTORY' : '⚡ DEFEATED', canvas.width / 2, canvas.height / 2);
+        
+        ctx.font = '18px "Arial Mono", monospace';
+        ctx.fillStyle = 'rgba(0, 217, 255, 0.6)';
+        ctx.fillText('Press R to Restart', canvas.width / 2, canvas.height / 2 + 50);
     }
 }
 
@@ -583,5 +686,6 @@ function gameLoop() {
 }
 
 // Initialize
+initializeBall();
 updateScore();
 gameLoop();
